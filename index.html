@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Eleições 2026 - Portal Completo</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels"></script>
+
+<style>
+:root{
+  --bg:#f1f1f1;
+  --card:#ffffff;
+  --text:#222;
+  --header:#c4170c;
+}
+
+body{margin:0;font-family:Arial;background:var(--bg);color:var(--text)}
+header{background:var(--header);color:#fff;padding:16px;font-size:22px;font-weight:bold}
+.container{max-width:1100px;margin:auto;padding:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.card{background:var(--card);border-radius:8px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,0.1)}
+.card h2{border-left:4px solid var(--header);padding-left:8px;font-size:16px}
+canvas{max-height:220px;margin-top:60px;height:260px !important;display:block;}
+.ranking span{display:flex;justify-content:space-between;margin:8px 0;padding:6px 4px;font-size:14px;line-height:1.4;border-bottom:1px solid #eee}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px}
+.good{background:green}
+.bad{background:red}
+.neutral{background:gray}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.tab{padding:5px 8px;background:#eee;border-radius:20px;cursor:pointer;font-size:12px}
+.tab.active{background:var(--header);color:#fff}
+button{padding:6px 10px;border:none;background:var(--header);color:#fff;border-radius:6px;cursor:pointer;font-size:12px}
+footer{text-align:center;padding:15px;background:#222;color:#fff;margin-top:20px}
+
+.dark{
+  --bg:#121212;
+  --card:#1e1e1e;
+  --text:#f1f1f1;
+  --header:#8b0000;
+}
+</style>
+</head>
+<body>
+
+<header>Eleições 2026 - Portal Completo</header>
+
+<div class="container">
+
+<div class="grid">
+
+<div class="card">
+<h2>Atualização</h2>
+<button onclick="atualizarHora()">Atualizar</button>
+<p id="hora"></p>
+</div>
+
+<div class="card">
+<h2>Ranking Nacional</h2>
+<div id="ranking" class="ranking"></div>
+</div>
+
+<div class="card">
+<h2>Ranking Regional</h2>
+<div id="rankingRegional" class="ranking"></div>
+</div>
+
+<div class="card" style="padding-top:10px">
+<h2 style="margin-top:0">Regiões</h2>
+<div class="tabs">
+<div class="tab active" onclick="trocarRegiao('centro', event)">Centro-Oeste</div>
+<div class="tab" onclick="trocarRegiao('sudeste', event)">Sudeste</div>
+<div class="tab" onclick="trocarRegiao('nordeste', event)">Nordeste</div>
+<div class="tab" onclick="trocarRegiao('sul', event)">Sul</div>
+<div class="tab" onclick="trocarRegiao('norte', event)">Norte</div>
+</div>
+<canvas id="regional"></canvas>
+</div>
+
+<div class="card" style="padding-top:10px">
+<h2 style="margin-top:0">Brasil Geral</h2>
+<canvas id="geral"></canvas>
+</div>
+
+<div class="card">
+<h2>Distribuição (Pizza)</h2>
+<canvas id="pizza"></canvas>
+</div>
+
+<div class="card">
+<h2>Comparativo (Barras)</h2>
+<div style="display:flex;gap:8px;margin-bottom:8px">
+<button onclick="setAtual()">Atual</button>
+<button onclick="setAnterior()">Anterior</button>
+</div>
+<canvas id="barras"></canvas>
+</div>
+
+<div class="card">
+<h2>Tendência</h2>
+<canvas id="tendencia"></canvas>
+</div>
+
+</div>
+
+</div>
+
+<div class="container">
+<div class="card">
+<h2>Fontes das Pesquisas</h2>
+<ul style="padding-left:18px;line-height:1.6;font-size:14px">
+<li><a href="https://datafolha.folha.uol.com.br" target="_blank">Datafolha</a></li>
+<li><a href="https://www.ipec-inteligencia.com.br" target="_blank">Ipec</a></li>
+<li><a href="https://www.quaest.com.br" target="_blank">Quaest</a></li>
+<li><a href="https://www.poderdata.com.br" target="_blank">PoderData</a></li>
+<li><a href="https://www.paranapesquisas.com.br" target="_blank">Paraná Pesquisas</a></li>
+</ul>
+<p style="font-size:13px;color:gray">*Dados simulados para demonstração. Atualize conforme pesquisas oficiais.</p>
+</div>
+</div>
+
+<footer>Elenildo Menezes</footer>
+
+<script>
+document.addEventListener('DOMContentLoaded',()=>{
+
+if (window.ChartDataLabels) Chart.register(ChartDataLabels);
+
+const candidatos=['Lula','Bolsonaro','Ciro','Tebet','Caiado','Tarcísio'];
+const cores=['#e63946','#1d3557','#f4a261','#2a9d8f','#6a4c93','#264653'];
+
+const geral=[33,29,9,6,7,9];
+const anterior=[31,30,10,6,8,8];
+
+const regioes={
+centro:[28,30,9,6,12,10],
+sudeste:[32,28,10,6,5,8],
+nordeste:[45,20,8,7,3,5],
+sul:[25,35,9,6,10,12],
+norte:[30,25,10,8,6,7]
+};
+
+// Ranking nacional
+let ranking=candidatos.map((n,i)=>{
+ let diff=geral[i]-anterior[i];
+ let chance=(geral[i]/geral.reduce((a,b)=>a+b))*100;
+ return{n,v:geral[i],d:diff,c:chance.toFixed(1)};
+}).sort((a,b)=>b.v-a.v);
+
+ranking.forEach((it,i)=>{
+ let medalha=i==0?'🥇':i==1?'🥈':i==2?'🥉':'';
+ document.getElementById('ranking').innerHTML+=`<span>${medalha} ${i+1}º ${it.n} ${it.v}% (${it.c}%)</span>`;
+});
+
+// Ranking regional
+function atualizarRankingRegional(dados){
+ let lista=candidatos.map((n,i)=>({n,v:dados[i]})).sort((a,b)=>b.v-a.v);
+ let html="";
+ lista.forEach((it,i)=>{
+  let medalha=i==0?'🥇':i==1?'🥈':i==2?'🥉':'';
+  html+=`<span>${medalha} ${i+1}º ${it.n} ${it.v}%</span>`;
+ });
+ document.getElementById('rankingRegional').innerHTML=html;
+}
+
+// gráfico padrão
+function grafico(id,dados){
+ return new Chart(document.getElementById(id),{
+  type:'bar',
+  data:{labels:candidatos,datasets:[{data:dados,backgroundColor:cores}]},
+  options:{
+   responsive:true,
+   maintainAspectRatio:false,
+   layout:{padding:{top:30}},
+   plugins:{
+    legend:{display:false},
+    datalabels:{anchor:'end',align:'top',formatter:(v)=>v+'%'}
+   }
+  }
+ });
+}
+
+let gRegional=grafico('regional',regioes.centro);
+atualizarRankingRegional(regioes.centro);
+
+window.trocarRegiao=(r,e)=>{
+ gRegional.destroy();
+ gRegional=grafico('regional',regioes[r]);
+ atualizarRankingRegional(regioes[r]);
+ document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+ e.target.classList.add('active');
+}
+
+// geral
+grafico('geral',geral);
+
+// pizza
+new Chart(document.getElementById('pizza'),{
+ type:'pie',
+ data:{labels:candidatos,datasets:[{data:geral,backgroundColor:cores}]},
+ options:{plugins:{datalabels:{color:'#000',font:{weight:'bold'},formatter:(v)=>v+'%'}}}
+});
+
+// barras horizontal
+let modo='atual';
+let barras;
+
+function renderBarras(){
+ if(barras) barras.destroy();
+ let dados=modo==='atual'?geral:anterior;
+ barras=new Chart(document.getElementById('barras'),{
+  type:'bar',
+  data:{labels:candidatos,datasets:[{data:dados,backgroundColor:cores}]},
+  options:{
+   indexAxis:'y',
+   maintainAspectRatio:false,
+   plugins:{datalabels:{anchor:'end',align:'right',formatter:(v)=>v+'%'}}
+  }
+ });
+}
+
+window.setAtual=()=>{modo='atual';renderBarras()}
+window.setAnterior=()=>{modo='anterior';renderBarras()}
+renderBarras();
+
+// tendência
+new Chart(document.getElementById('tendencia'),{
+ type:'line',
+ data:{labels:['Jan','Fev','Mar','Abr'],datasets:[
+  {label:'Lula',data:[30,31,32,33],borderColor:'#e63946'},
+  {label:'Bolsonaro',data:[30,29,29,29],borderColor:'#1d3557'}
+ ]}
+});
+
+// hora
+window.atualizarHora=()=>{
+ document.getElementById('hora').innerText='Atualizado: '+new Date().toLocaleString();
+}
+
+});
+</script>
+
+</body>
+</html>
